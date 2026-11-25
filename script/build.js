@@ -1,5 +1,5 @@
 // 构建「全国米其林指南 2026 · 打卡清单」单文件网页（开源版 · 纯本地）
-// 数据源：data/michelin-guide-2026.json（1137 家名录，不含坐标/地址等第三方数据）
+// 数据源：data/michelin-guide-2026.json（名录条数从数据动态读取，不含坐标/地址等第三方数据）
 // 状态存储：全部保存在浏览器 localStorage，无服务器、无同步、无账号
 // 产出：../index.html（单文件，双击即用）
 const fs = require('fs');
@@ -16,9 +16,9 @@ const APP_THEME = '#26211A';
 const APP_BG = '#F8F6F1';
 
 // ---- 城市元数据 ----
-const AMAP_CITY = { "北京":"110000","上海":"310000","广州":"440100","深圳":"440300","成都":"510100","杭州":"330100","南京":"320100","苏州":"320500","天津":"120000","扬州":"321000","常州":"320400","台州":"331000","温州":"330300","福州":"350100","厦门":"350200","泉州":"350500","宁德":"350900","香港":"810000","澳门":"820000" };
+const AMAP_CITY = { "北京":"110000","上海":"310000","广州":"440100","深圳":"440300","成都":"510100","杭州":"330100","南京":"320100","苏州":"320500","天津":"120000","扬州":"321000","常州":"320400","台州":"331000","温州":"330300","福州":"350100","厦门":"350200","泉州":"350500","宁德":"350900","香港":"810000","澳门":"820000","长沙":"430100","衡阳":"430400","益阳":"430900" };
 const DP_CITY = { "北京":"2","上海":"1","广州":"4","深圳":"7","成都":"8","杭州":"3","南京":"5","苏州":"6","天津":"10","扬州":"12","福州":"14","厦门":"15" };
-const DP_PY = { "常州":"changzhou","台州":"taizhou","温州":"wenzhou","泉州":"quanzhou","宁德":"ningde","香港":"hongkong","澳门":"macau" };
+const DP_PY = { "常州":"changzhou","台州":"taizhou","温州":"wenzhou","泉州":"quanzhou","宁德":"ningde","香港":"hongkong","澳门":"macau","长沙":"changsha","衡阳":"hengyang","益阳":"yiyang" };
 
 const rankOrder = { 3: 0, 2: 1, 1: 2, bib: 3, sel: 4 };
 const rankLabel = r => r === 'bib' ? '必比登' : r === 'sel' ? '入选' : (r + '星');
@@ -50,10 +50,10 @@ const html = `<!DOCTYPE html>
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>${APP_NAME}</title>
-<meta name="description" content="全国米其林指南 2026 打卡清单：1137 家餐厅，星级 / 必比登 / 入选一目了然，支持「想去 / 吃过 / 值得二访」三态标记，纯本地存储，免注册、无需登录。">
+<meta name="description" content="全国米其林指南打卡清单：${counts.total} 家餐厅，星级 / 必比登 / 入选一目了然，支持「想去 / 吃过 / 值得二访」三态标记，纯本地存储，免注册、无需登录。">
 <meta name="theme-color" content="${APP_THEME}">
 <meta property="og:title" content="${APP_NAME}">
-<meta property="og:description" content="1137 家米其林餐厅，按城市和评级整理成一份能打卡的清单。记录只存在你自己的浏览器里。">
+<meta property="og:description" content="${counts.total} 家米其林餐厅，按城市和评级整理成一份能打卡的清单。记录只存在你自己的浏览器里。">
 <meta property="og:type" content="website">
 <!-- 分享卡：换成自己的域名后再改这几行的绝对地址 -->
 <meta property="og:url" content="https://nonlinearhuman.github.io/michelin-checklist-2026/">
@@ -61,7 +61,7 @@ const html = `<!DOCTYPE html>
 <meta property="og:image" content="https://nonlinearhuman.github.io/michelin-checklist-2026/docs/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="1137 家米其林，你吃过几家？">
+<meta property="og:image:alt" content="${counts.total} 家米其林，你吃过几家？">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nonlinearhuman.github.io/michelin-checklist-2026/docs/og-card.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2326211A'/%3E%3Ctext x='50' y='73' font-size='64' text-anchor='middle' fill='%23D8C08A'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
@@ -272,7 +272,7 @@ function cardHtml(d){
     +'<div class="check" aria-hidden="true">'+(isDone?'✦':'')+'</div>'
     +'<div class="info"><div class="name">'+esc(d.n)
       +(d.w?'<span class="new">NEW</span>':'')+(d.g?'<span class="gstar">绿星</span>':'')
-    +'</div><div class="meta"><span class="rbadge" style="background:'+rankColor(d.r)+'">'+rankLabel(d.r)+'</span>'+esc(d.t)
+    +'</div><div class="meta"><span class="rbadge" style="background:'+rankColor(d.r)+'">'+rankLabel(d.r)+'</span>'+esc(d.t||d.c)
       +(isDone&&litData[keyOf(d)]?' · <span class="litdate">✦ '+litData[keyOf(d)]+'</span>':'')
     +'</div>'+(d.a?'<div class="addr">📍 '+esc(d.a)+'</div>':'')
     +'</div>'
@@ -491,7 +491,7 @@ cardHtml=function(d){
     +'<div class="check" aria-hidden="true" title="'+stampTxt+'">'+stamp+'</div>'
     +'<div class="info"><div class="name">'+esc(d.n)+badge(k)
       +(d.w?'<span class="new">NEW</span>':'')+(d.g?'<span class="gstar">绿星</span>':'')
-    +'</div><div class="meta"><span class="rbadge" style="background:'+rankColor(d.r)+'">'+rankLabel(d.r)+'</span>'+esc(d.t)
+    +'</div><div class="meta"><span class="rbadge" style="background:'+rankColor(d.r)+'">'+rankLabel(d.r)+'</span>'+esc(d.t||d.c)
       +(isDone&&litData[k]?' · <span class="litdate">✦ '+litData[k]+'</span>':'')
       +(WD[k]&&WD[k].note?' · 「'+esc(WD[k].note)+'」':'')
     +'</div>'+(d.a?'<div class="addr">📍 '+esc(d.a)+'</div>':'')
@@ -820,7 +820,7 @@ fs.writeFileSync(out, html);
 const manifest = {
   name: APP_NAME,
   short_name: APP_SHORT_NAME,
-  description: '1137 家米其林餐厅，一份能打卡的清单。记录只存在你自己的浏览器里。',
+  description: counts.total + ' 家米其林餐厅，一份能打卡的清单。记录只存在你自己的浏览器里。',
   lang: 'zh-CN',
   start_url: './',
   scope: './',
